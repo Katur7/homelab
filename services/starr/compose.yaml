@@ -56,7 +56,7 @@ services:
           memory: 256M
 
   prowlarr:
-    image: linuxserver/prowlarr:2.7.0.5723-ls167
+    image: linuxserver/prowlarr:2.7.0.5723-ls168
     container_name: prowlarr
     restart: unless-stopped
     networks:
