@@ -73,6 +73,41 @@ All services reference `../../global.env` for shared host variables (`PUID=1000`
 - Default middleware on `tunnel` is `external-no-auth-chain` (CrowdSec + rate-limit).
 - To require Authelia login, add `authelia-auth@file` explicitly as an additional middleware label.
 
+### Service & Domain Index
+
+| Hostname | Service / App | Path | Access | Notes |
+|---|---|---|---|---|
+| `auth.pippinn.me` | Authelia SSO | `infrastructure/gateway/` | External + Internal | 2FA identity provider |
+| `traefik.internal.pippinn.me` | Traefik dashboard | `infrastructure/gateway/` | Internal | Reverse proxy UI |
+| `pihole.internal.pippinn.me` | NAS Pi-hole | `infrastructure/dns/` | Internal | Primary DNS (`192.168.86.27`) |
+| `update.internal.pippinn.me` | WUD | `infrastructure/wud/` | Internal | Container update tracker |
+| `t3.internal.pippinn.me` | T3 Code | `infrastructure/gateway/config/dynamic/routes.yml` | Internal (Authelia) | Host systemd daemon (`172.17.0.1:3773`) |
+| `logs.internal.pippinn.me` | Dozzle | `services/dozzle/` | Internal | Multi-host container logs |
+| `recipes.pippinn.me` | Flatnotes | `services/flatnotes/` | External (Authelia) + Internal | Markdown notes (`./data/*.md`, `POST /api/notes`, no app auth) |
+| `photos.pippinn.me` | Immich | `services/immich/` | External (Authelia / app bypass) + Internal | Photos & local OpenVINO ML |
+| `audiobookshelf.pippinn.me` | Audiobookshelf | `services/audiobookshelf/` | External (Authelia / app bypass) + Internal | Audiobooks & podcasts |
+| `todo.pippinn.me` | Vikunja | `services/vikunja/` | External (Authelia) + Internal | Tasks & lists |
+| `dagbok.pippinn.me` | Journiv | `services/journiv/` | External (Authelia) + Internal | Journal (Sablier on-demand) |
+| `home-assistant.pippinn.me` | Home Assistant | `services/home-assistant/` | Internal (+ webhook tunnel) | Smart home automation |
+| `music-assistant.internal.pippinn.me` | Music Assistant | `services/home-assistant/` | Internal | Music server |
+| `ord-dagsins.pippinn.me` | Orð dagsins | `services/home-assistant/` | External + Internal | Word of the day widget |
+| `hermes.internal.pippinn.me` | Hermes Workspace | `services/hermes/` | Internal | AI agent workspace |
+| `laya.internal.pippinn.me` | Laya | `services/laya/` | Internal | Local AI proxy |
+| `plex.internal.pippinn.me` | Plex | `services/plex/` | Internal | Media server (QuickSync) |
+| `radarr.internal.pippinn.me` | Radarr | `services/starr/` | Internal | Movies automation |
+| `sonarr.internal.pippinn.me` | Sonarr | `services/starr/` | Internal | TV automation |
+| `prowlarr.internal.pippinn.me` | Prowlarr | `services/starr/` | Internal | Indexer manager |
+| `torrent.internal.pippinn.me` | qBittorrent | `services/starr/` | Internal (VPN) | Download client |
+| `sync.internal.pippinn.me` | Syncthing | `services/syncthing/` | Internal | File sync |
+| `tools.internal.pippinn.me` | IT-Tools | `services/it-tools/` | Internal | Utility toolbox |
+| `ebooks.internal.pippinn.me` | Calibre-Web | `services/calibre-web/` | Internal | Ebooks (Sablier on-demand) |
+| `linguacafe.internal.pippinn.me` | LinguaCafe | `services/linguacafe/` | Internal | Language reader (Sablier on-demand) |
+| `photoframe.internal.pippinn.me` | Photoframe | `services/photoframe/` (`~/photoframe-server`) | Internal | E-ink/ESP32 PNG server |
+| `hello.pippinn.me` | Hello World | `services/hello-world/` | External + Internal | Connectivity smoke test |
+| `uptime.internal.pippinn.me` | Uptime Kuma | `pi/` (`routes.yml`) | Internal | Hosted on Raspberry Pi |
+| `monitoring.internal.pippinn.me` | Beszel Hub | `pi/` (`routes.yml`) | Internal | Hosted on Raspberry Pi |
+| `pihole-on-pi.internal.pippinn.me` | Pi Pi-hole | `pi/` (`routes.yml`) | Internal | Backup DNS on Raspberry Pi |
+
 ---
 
 ## 💾 Volume Management
