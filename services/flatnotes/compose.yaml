@@ -20,6 +20,8 @@ services:
           memory: 128M
     healthcheck:
       interval: 10m
+      start_period: 30s
+      start_interval: 5s
     labels:
       - "wud.autoupdate=true"
       - "traefik.enable=true"
