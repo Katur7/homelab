@@ -13,7 +13,7 @@ volumes/
 .gstack/
 
 # Service state (runtime data, gitignored — covered by BorgBackup)
-/services/mealie/data/
+/services/flatnotes/data/
 /services/calibre-web/config/
 /services/plex/config/
 /services/starr/radarr-config/

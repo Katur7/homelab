@@ -12,7 +12,7 @@ services:
     environment:
       FLATNOTES_AUTH_TYPE: none
     volumes:
-      - ./data:/app/data
+      - ./data:/data
     deploy:
       resources:
         limits:
