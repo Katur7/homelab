@@ -157,5 +157,6 @@ Operational and maintenance scripts are organized under `scripts/`:
 ### Operational Utilities
 
 - **`scripts/add-dns.sh`:** Adds an A + AAAA record for `<service>.pippinn.me` to PiHole via the REST API.
+- **`scripts/ha-reload.sh`:** Validates Home Assistant YAML configuration and triggers live reloads via the local REST API.
 - **`scripts/homelab-up.sh` / `scripts/homelab-down.sh`:** Restores or shuts down all running Docker Compose stacks in dependency order.
 - **`scripts/snapraid-sync.sh` / `scripts/snapraid-scrub.sh`:** Core SnapRAID automation scripts executed by systemd timers.
