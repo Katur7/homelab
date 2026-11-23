@@ -2,7 +2,7 @@ name: hermes
 
 services:
   hermes-workspace:
-    image: ghcr.io/outsourc-e/hermes-workspace:latest
+    image: ghcr.io/outsourc-e/hermes-workspace:main-c631425
     container_name: hermes-workspace
     restart: unless-stopped
     extra_hosts:
@@ -17,8 +17,8 @@ services:
     environment:
       - HERMES_API_TOKEN=${HERMES_API_TOKEN:-}
       - HERMES_PASSWORD=${HERMES_PASSWORD:-}
-      - HERMES_UID=${PUID:-1000}
-      - HERMES_GID=${PGID:-1000}
+      - HERMES_UID=1000
+      - HERMES_GID=1000
     volumes:
       - ./data:/home/workspace/.hermes
     labels:
