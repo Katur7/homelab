@@ -270,3 +270,24 @@ not possible and an alternative client must be found.
 - Keep SSH private keys in `~/.ssh/` (mode `0600`) per host rather than inside Syncthing-managed folders.
 - Group inheritance on new files/directories in `/mnt/storage` is handled by SetGID (`2775`) on directories combined with Samba's `create mask = 0664` / `directory mask = 0775` and Docker's `PUID=1000`/`PGID=1000`.
 
+
+---
+
+## Q10: IKEA Trådfri Bulbs (`TRADFRI bulb E27 CWS 806lm`) — Mid-Transition Suppressed Reports & `on_level = 255` Quirk
+
+**Symptom:**
+1. Turning off IKEA Trådfri E27 CWS 806lm bulbs (`fw 0x10021655`) mid-fade via a Zigbee Direct-Bound wall switch causes the next physical switch-on to recall that dim level instead of 100%.
+2. Turning the bulbs off via Zigbee Direct Binding during an active long hardware transition (e.g., `transition: 900`) turns the physical bulbs off, yet Home Assistant (`light.kids_bedroom_lights` and `light.ikea_kids1..3`) remains `on` and automations triggered on light `on -> off` never fire.
+
+**Root cause:**
+1. ZCL LevelControl `on_level` (`cluster 0x0008, attr 0x0011`) defaults to `255` (`0xFF`, meaning "restore previous level" on bare `On`/`Toggle` commands from Direct Binding, and also subject to a known IKEA max-value quirk at `255`).
+2. While a long hardware level transition is in progress, the IKEA bulb firmware (`0x10021655`) accepts the Direct Binding `Off` command (`cluster 0x0006 attr 0x0000` reads `Bool.false` when polled) but suppresses unsolicited ZCL `OnOff` attribute reports back to ZHA.
+3. Additionally, `on_off_transition_time` (`cluster 0x0008, attr 0x0010`) reads `None` (unset/unsupported) on this firmware, and sending color-temperature + long-transition level commands concurrently can stall transitions.
+
+**Fix:**
+1. Set `number.<bulb>_on_level` (`cluster 0x0008, attr 0x0011`) to **`254`** (100%) on each bulb so bare Direct Binding `On` commands always restore full brightness while explicit `brightness_pct` automation calls still start at the requested dim level.
+2. For automations that must react immediately when a Direct-Bound switch turns bulbs off mid-fade (such as stopping morning wake-up music in [`services/home-assistant/config/packages/kids_bedroom.yaml`](services/home-assistant/config/packages/kids_bedroom.yaml)), trigger on the wall switch's input binary sensor (`binary_sensor.kids_bedroom_shelly_switch_input_0`, `on -> off`) in addition to the light/group entities, and perform a guarded `light.turn_off` resync when HA's light entity is still stuck `on`.
+3. Insert a brief (`250ms`) delay between setting initial color temperature/brightness (`1% / 2700K`) and issuing the long `transition: 900` ramp.
+
+**Side notes:**
+- Verified live on all three kids' bedroom bulbs (`light.ikea_kids1..3`) during HA-13 testing; polling `cluster 0x0006 attr 0x0000` confirmed `Bool.false` immediately after Direct Binding `Off` despite zero unsolicited ZHA state updates.

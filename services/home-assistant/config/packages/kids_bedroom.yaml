@@ -1,5 +1,5 @@
 # Package: Kids Bedroom Lighting & Morning Wake-Up
-# Spec: services/home-assistant/specs/10-kids-bedroom-lights/plan.md
+# Spec: services/home-assistant/specs/13-kids-bedroom-lights-v2/plan.md
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -10,6 +10,11 @@ input_boolean:
     name: "Kids Bedroom Automations"
     icon: mdi:bell-ring
     initial: true
+
+  kids_bedroom_morning_active:
+    name: "Kids Bedroom Morning Routine Active"
+    icon: mdi:weather-sunset-up
+    initial: false
 
 # ---------------------------------------------------------------------------
 # Scripts
@@ -27,34 +32,29 @@ script:
         entity_id: input_boolean.kids_bedroom_automations
         state: "on"
 
-      # 2. Set initial speaker volume low (5%)
+      # 2. Mark morning routine active (persists past 07:15 while playlist plays)
+      - action: input_boolean.turn_on
+        target:
+          entity_id: input_boolean.kids_bedroom_morning_active
+
+      # 3. Set initial speaker volume low (5%) — continue_on_error so speaker issues never abort light fade
       - action: media_player.volume_set
+        continue_on_error: true
         target:
           entity_id: media_player.jukebox_jukebox
         data:
           volume_level: 0.05
 
-      # 3. Start Music Assistant Playlist (Library ID 19)
-      - choose:
-          - conditions:
-              - condition: template
-                value_template: "{{ 'music_assistant' in integration_entities('music_assistant') or true }}"
-            sequence:
-              - action: music_assistant.play_media
-                target:
-                  entity_id: media_player.jukebox_jukebox
-                data:
-                  media_type: playlist
-                  media_id: "19"
-        default:
-          - action: media_player.play_media
-            target:
-              entity_id: media_player.jukebox_jukebox
-            data:
-              media_content_type: playlist
-              media_content_id: "19"
+      # 4. Start Music Assistant Playlist (Library ID 19)
+      - action: music_assistant.play_media
+        continue_on_error: true
+        target:
+          entity_id: media_player.jukebox_jukebox
+        data:
+          media_type: playlist
+          media_id: "19"
 
-      # 4. Turn on lights at minimum brightness (1%) and reset color temperature to 2700K
+      # 5. Turn on lights at minimum brightness (1%) and reset color temperature to 2700K
       - action: light.turn_on
         target:
           entity_id: light.kids_bedroom_lights
@@ -62,7 +62,11 @@ script:
           brightness_pct: 1
           color_temp_kelvin: 2700
 
-      # 5. Native 15-minute (900s) hardware transition to 100% brightness
+      # Brief pause so IKEA Trådfri firmware separates color-temp reset from level ramp
+      - delay:
+          milliseconds: 250
+
+      # 6. Native 15-minute (900s) hardware transition to 100% brightness
       - action: light.turn_on
         target:
           entity_id: light.kids_bedroom_lights
@@ -70,16 +74,19 @@ script:
           brightness_pct: 100
           transition: 900
 
-      # 6. Volume ramp over 15 minutes (0.05 to 0.35)
+      # 7. Volume ramp over 15 minutes (0.05 to 0.35)
       - repeat:
           count: 15
           sequence:
             - delay:
                 seconds: 60
 
-            # Abort ramp if master automation toggle was switched off
+            # Abort ramp if master toggle or morning-active flag was switched off
             - condition: state
               entity_id: input_boolean.kids_bedroom_automations
+              state: "on"
+            - condition: state
+              entity_id: input_boolean.kids_bedroom_morning_active
               state: "on"
 
             # Check if music is still playing; if stopped/paused manually, stop volume ramp
@@ -99,12 +106,25 @@ script:
     icon: mdi:stop-circle-outline
     mode: single
     sequence:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.kids_bedroom_morning_active
       - action: script.turn_off
         target:
           entity_id: script.kids_bedroom_morning_wakeup
       - action: media_player.media_stop
         target:
           entity_id: media_player.jukebox_jukebox
+      - wait_template: "{{ states('media_player.kids_bedroom_jukebox_jukebox') != 'playing' }}"
+        timeout: "00:00:02"
+        continue_on_timeout: true
+      - if:
+          - condition: template
+            value_template: "{{ states('media_player.kids_bedroom_jukebox_jukebox') == 'playing' }}"
+        then:
+          - action: button.press
+            target:
+              entity_id: button.kids_bedroom_jukebox_stop_audio
       - action: light.turn_off
         target:
           entity_id: light.kids_bedroom_lights
@@ -134,3 +154,83 @@ automation:
           - fri
     actions:
       - action: script.kids_bedroom_morning_wakeup
+
+  # 2. Stop morning music when kids bedroom lights are turned off
+  - id: kids_bedroom_stop_music_on_lights_off
+    alias: "Kids Bedroom: Stop Morning Music on Lights Off"
+    description: "Stops the morning wake-up script and music when the lights or wall switch turn off while the morning routine is active."
+    mode: single
+    max_exceeded: silent
+    triggers:
+      - trigger: state
+        entity_id:
+          - light.kids_bedroom_lights
+          - light.ikea_kids1
+          - light.ikea_kids2
+          - light.ikea_kids3
+        from: "on"
+        to: "off"
+        id: light_off
+      - trigger: state
+        entity_id: binary_sensor.kids_bedroom_shelly_switch_input_0
+        from: "on"
+        to: "off"
+        id: switch_off
+    conditions:
+      - condition: state
+        entity_id: input_boolean.kids_bedroom_morning_active
+        state: "on"
+    actions:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.kids_bedroom_morning_active
+      - action: script.turn_off
+        target:
+          entity_id: script.kids_bedroom_morning_wakeup
+      - action: media_player.media_stop
+        target:
+          entity_id: media_player.jukebox_jukebox
+      - wait_template: "{{ states('media_player.kids_bedroom_jukebox_jukebox') != 'playing' }}"
+        timeout: "00:00:02"
+        continue_on_timeout: true
+      - if:
+          - condition: template
+            value_template: "{{ states('media_player.kids_bedroom_jukebox_jukebox') == 'playing' }}"
+        then:
+          - action: button.press
+            target:
+              entity_id: button.kids_bedroom_jukebox_stop_audio
+      - if:
+          - condition: trigger
+            id: switch_off
+          - condition: state
+            entity_id: binary_sensor.kids_bedroom_shelly_switch_input_0
+            state: "off"
+          - condition: state
+            entity_id: light.kids_bedroom_lights
+            state: "on"
+        then:
+          - action: light.turn_off
+            target:
+              entity_id: light.kids_bedroom_lights
+
+  # 3. Clear morning-active flag once music finishes or at 09:00 safety cutoff
+  - id: kids_bedroom_clear_morning_active
+    alias: "Kids Bedroom: Clear Morning Active Flag"
+    description: "Clears kids_bedroom_morning_active after music is not playing for 2 minutes or at 09:00."
+    mode: single
+    triggers:
+      - trigger: template
+        value_template: "{{ states('media_player.jukebox_jukebox') != 'playing' }}"
+        for:
+          minutes: 2
+      - trigger: time
+        at: "09:00:00"
+    conditions:
+      - condition: state
+        entity_id: input_boolean.kids_bedroom_morning_active
+        state: "on"
+    actions:
+      - action: input_boolean.turn_off
+        target:
+          entity_id: input_boolean.kids_bedroom_morning_active
