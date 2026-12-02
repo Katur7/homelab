@@ -1,7 +1,8 @@
 # Battery Reminder
 # Monitors all ZHA battery sensors and sends push notifications when any device
 # drops at or below the configured threshold. Phone battery sensors are excluded
-# via group.battery_monitor_exclusions. Quiet hours: 23:00–08:05.
+# dynamically from Settings -> People (plus group.battery_monitor_exclusions).
+# Quiet hours: 23:00–08:05.
 
 input_number:
   battery_low_threshold:
@@ -16,36 +17,46 @@ input_number:
 group:
   battery_monitor_exclusions:
     name: "Battery Monitor Exclusions"
-    entities:
-      - sensor.pixel_7_battery_level
-      - sensor.pixel_7a_battery_level
+    entities: []
 
 template:
-  - sensor:
+  - variables:
+      excluded_entities: >
+        {% set static_ex = state_attr('group.battery_monitor_exclusions', 'entity_id') | default([]) %}
+        {% set person_ents = states.person
+            | map(attribute='attributes.device_trackers')
+            | reject('none')
+            | sum(start=[])
+            | map('device_id')
+            | reject('none')
+            | unique
+            | map('device_entities')
+            | sum(start=[]) %}
+        {{ ((static_ex | list) + (person_ents | list)) | unique | list }}
+    sensor:
       - name: "Devices with Low Battery"
         unique_id: battery_low_device_count
         state: >
           {% set threshold = states('input_number.battery_low_threshold') | float(20) %}
-          {% set excluded = state_attr('group.battery_monitor_exclusions', 'entity_id') | default([]) %}
           {% set ns = namespace(count=0) %}
           {% for s in states.sensor
               | selectattr('attributes.device_class', 'eq', 'battery')
               | selectattr('state', 'is_number') %}
-            {% if s.state | float <= threshold and s.entity_id not in excluded %}
+            {% if s.state | float <= threshold and s.entity_id not in excluded_entities %}
               {% set ns.count = ns.count + 1 %}
             {% endif %}
           {% endfor %}
           {{ ns.count }}
         attributes:
+          excluded_entities: "{{ excluded_entities }}"
           devices: >
             {# Both devices and levels use the same zero-pad sort so their indices stay in sync #}
             {% set threshold = states('input_number.battery_low_threshold') | float(20) %}
-            {% set excluded = state_attr('group.battery_monitor_exclusions', 'entity_id') | default([]) %}
             {% set ns = namespace(keyed=[]) %}
             {% for s in states.sensor
                 | selectattr('attributes.device_class', 'eq', 'battery')
                 | selectattr('state', 'is_number') %}
-              {% if s.state | float <= threshold and s.entity_id not in excluded %}
+              {% if s.state | float <= threshold and s.entity_id not in excluded_entities %}
                 {% set ns.keyed = ns.keyed + ["%03d" | format(s.state | int) ~ "||" ~ s.name] %}
               {% endif %}
             {% endfor %}
@@ -56,12 +67,11 @@ template:
             {{ ns2.items }}
           levels: >
             {% set threshold = states('input_number.battery_low_threshold') | float(20) %}
-            {% set excluded = state_attr('group.battery_monitor_exclusions', 'entity_id') | default([]) %}
             {% set ns = namespace(keyed=[]) %}
             {% for s in states.sensor
                 | selectattr('attributes.device_class', 'eq', 'battery')
                 | selectattr('state', 'is_number') %}
-              {% if s.state | float <= threshold and s.entity_id not in excluded %}
+              {% if s.state | float <= threshold and s.entity_id not in excluded_entities %}
                 {% set ns.keyed = ns.keyed + ["%03d" | format(s.state | int)] %}
               {% endif %}
             {% endfor %}
@@ -69,12 +79,11 @@ template:
         unit_of_measurement: "devices"
         icon: >
           {% set threshold = states('input_number.battery_low_threshold') | float(20) %}
-          {% set excluded = state_attr('group.battery_monitor_exclusions', 'entity_id') | default([]) %}
           {% set ns = namespace(found=false) %}
           {% for s in states.sensor
               | selectattr('attributes.device_class', 'eq', 'battery')
               | selectattr('state', 'is_number') %}
-            {% if s.state | float <= threshold and s.entity_id not in excluded %}{% set ns.found = true %}{% endif %}
+            {% if s.state | float <= threshold and s.entity_id not in excluded_entities %}{% set ns.found = true %}{% endif %}
           {% endfor %}
           {{ 'mdi:battery-alert' if ns.found else 'mdi:battery-check' }}
 
@@ -87,7 +96,7 @@ script:
         selector:
           object:
     sequence:
-      - service: notify.grimur_mobile_phones
+      - action: script.notify_grimur
         data:
           title: "Low Battery"
           message: >
@@ -115,7 +124,7 @@ automation:
              and trigger.event.data.old_state.state | float(-1)
                 > states('input_number.battery_low_threshold') | float(20)
              and trigger.event.data.new_state.entity_id
-                not in (state_attr('group.battery_monitor_exclusions', 'entity_id') | default([])) }}
+                not in (state_attr('sensor.devices_with_low_battery', 'excluded_entities') | default([])) }}
       - condition: time
         after: "08:05:00"
         before: "23:00:00"
@@ -134,7 +143,7 @@ automation:
       - condition: template
         value_template: >
           {% set threshold = states('input_number.battery_low_threshold') | float(20) %}
-          {% set excluded = state_attr('group.battery_monitor_exclusions', 'entity_id') | default([]) %}
+          {% set excluded = state_attr('sensor.devices_with_low_battery', 'excluded_entities') | default([]) %}
           {% set ns = namespace(found=false) %}
           {% for s in states.sensor
               | selectattr('attributes.device_class', 'eq', 'battery')
@@ -150,7 +159,7 @@ automation:
         data:
           device_list: >
             {% set threshold = states('input_number.battery_low_threshold') | float(20) %}
-            {% set excluded = state_attr('group.battery_monitor_exclusions', 'entity_id') | default([]) %}
+            {% set excluded = state_attr('sensor.devices_with_low_battery', 'excluded_entities') | default([]) %}
             {% set ns = namespace(keyed=[]) %}
             {% for s in states.sensor
                 | selectattr('attributes.device_class', 'eq', 'battery')

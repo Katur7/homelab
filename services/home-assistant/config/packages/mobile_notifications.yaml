@@ -1,0 +1,57 @@
+# Package: Mobile Notifications
+# Dynamically resolves notify.mobile_app_* targets from !secret phone_person
+# (Settings -> People). See: services/home-assistant/specs/14-person-based-phone-targeting/plan.md
+
+script:
+  notify_grimur:
+    alias: "Notify Grimur Mobile Devices"
+    mode: parallel
+    max: 10
+    fields:
+      title:
+        description: "Optional notification title"
+        selector:
+          text:
+      message:
+        description: "Notification body text (or 'clear_notification')"
+        required: true
+        selector:
+          text:
+      data:
+        description: "Optional mobile_app notification data payload (actions, tag, group, channel, push, etc.)"
+        selector:
+          object:
+    variables:
+      target_person: !secret phone_person
+      notify_services: >
+        {% set trackers = state_attr(target_person, 'device_trackers') | default([], true) %}
+        {% set ns = namespace(services=[]) %}
+        {% for dev_id in trackers | map('device_id') | reject('none') | unique %}
+          {% set has_notify = device_entities(dev_id) | select('match', '^notify\\.') | list | count > 0 %}
+          {% set dev_name = device_attr(dev_id, 'name') %}
+          {% if has_notify and dev_name %}
+            {% set ns.services = ns.services + ['notify.mobile_app_' ~ (dev_name | slugify)] %}
+          {% endif %}
+        {% endfor %}
+        {{ ns.services | unique | list }}
+    sequence:
+      - repeat:
+          for_each: "{{ notify_services }}"
+          sequence:
+            - choose:
+                - conditions:
+                    - condition: template
+                      value_template: "{{ title is defined and title is not none and title | string | length > 0 }}"
+                  sequence:
+                    - action: "{{ repeat.item }}"
+                      continue_on_error: true
+                      data:
+                        title: "{{ title }}"
+                        message: "{{ message }}"
+                        data: "{{ data | default({}, true) }}"
+              default:
+                - action: "{{ repeat.item }}"
+                  continue_on_error: true
+                  data:
+                    message: "{{ message }}"
+                    data: "{{ data | default({}, true) }}"

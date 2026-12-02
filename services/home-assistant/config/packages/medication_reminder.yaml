@@ -48,13 +48,25 @@ timer:
 
 template:
   - variables:
-      phone_wifi_sensor: !secret phone_wifi_sensor
+      phone_person: !secret phone_person
       home_wifi_ssid: !secret home_wifi_ssid
     binary_sensor:
       - name: "Phone at Home"
         unique_id: phone_at_home
-        state: "{{ states(phone_wifi_sensor) == home_wifi_ssid }}"
+        state: >
+          {% set trackers = state_attr(phone_person, 'device_trackers') | default([], true) %}
+          {% set ents = trackers | map('device_id') | reject('none') | unique | map('device_entities') | sum(start=[]) %}
+          {% set wifi_sensors = ents | select('match', '^sensor\\..*_wi_?fi_connection(_\\d+)?$') | list %}
+          {{ wifi_sensors | map('states') | select('eq', home_wifi_ssid) | list | count > 0 }}
         device_class: presence
+    sensor:
+      - name: "Grimur Phone Battery State"
+        unique_id: grimur_phone_battery_state
+        state: >
+          {% set trackers = state_attr(phone_person, 'device_trackers') | default([], true) %}
+          {% set ents = trackers | map('device_id') | reject('none') | unique | map('device_entities') | sum(start=[]) %}
+          {% set bat_sensors = ents | select('match', '^sensor\\..*_battery_state(_\\d+)?$') | list %}
+          {{ states(bat_sensors[0]) if bat_sensors | count > 0 else 'unknown' }}
 
 # ---------------------------------------------------------------------------
 # Scripts
@@ -89,7 +101,7 @@ script:
       - action: input_boolean.turn_on
         target:
           entity_id: "input_boolean.medication_{{ period }}_notified_today"
-      - action: !secret phone_notify_service
+      - action: script.notify_grimur
         data:
           message: clear_notification
           data:
@@ -129,7 +141,7 @@ script:
               entity_id: "timer.medication_{{ period }}_notification_timeout"
             data:
               duration: "01:00:00"
-      - action: !secret phone_notify_service
+      - action: script.notify_grimur
         data:
           title: "{{ period | capitalize }} Medication Reminder"
           message: "{{ message | default('Have you taken your ' ~ period ~ ' medication?') }}"
@@ -190,9 +202,14 @@ automation:
     alias: medication_morning_off_charger
     triggers:
       - trigger: state
-        entity_id: !secret phone_charging_sensor
+        entity_id: sensor.grimur_phone_battery_state
         to: "discharging"
+        not_from:
+          - "unknown"
+          - "unavailable"
     conditions:
+      - condition: template
+        value_template: "{{ trigger.from_state is not none }}"
       - condition: time
         after: "05:00:00"
         before: "09:30:00"
@@ -263,7 +280,7 @@ automation:
   - id: medication_nfc_scanned
     alias: medication_nfc_scanned
     variables:
-      allowed_device_id: !secret phone_device_id
+      phone_person: !secret phone_person
     triggers:
       - trigger: event
         event_type: tag_scanned
@@ -271,7 +288,14 @@ automation:
           tag_id: !secret medication_nfc_tag_id
     conditions:
       - condition: template
-        value_template: "{{ trigger.event.data.device_id == allowed_device_id }}"
+        value_template: >
+          {{ trigger.event.data.device_id in (
+               state_attr(phone_person, 'device_trackers')
+               | default([], true)
+               | map('device_id')
+               | reject('none')
+               | list
+             ) }}
     actions:
       - action: script.medication_mark_taken
         data:

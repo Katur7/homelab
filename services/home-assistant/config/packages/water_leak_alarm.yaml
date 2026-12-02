@@ -1,6 +1,6 @@
 # Water Leak Alarm
 # Monitors all moisture binary sensors (device_class: moisture).
-# Sends critical alerts to notify.grimur_mobile_phones after a 15-second grace period.
+# Sends critical alerts to script.notify_grimur after a 15-second grace period.
 # Repeats alerts every 10 minutes unless muted via input_boolean.water_leak_muted.
 # Sends cleared notification when sensor returns to dry (5-second debounce) and auto-resets mute.
 
@@ -69,7 +69,7 @@ script:
         description: "Alert message text"
         example: "Water detected at Kitchen Sink!"
     sequence:
-      - service: notify.grimur_mobile_phones
+      - action: script.notify_grimur
         data:
           title: "{{ title }}"
           message: "{{ message }}"
@@ -93,7 +93,7 @@ script:
         description: "Notification message text"
         example: "Water leak at Kitchen Sink has cleared (sensor is dry)."
     sequence:
-      - service: notify.grimur_mobile_phones
+      - action: script.notify_grimur
         data:
           title: "💧 Water Leak Cleared"
           message: "{{ message }}"

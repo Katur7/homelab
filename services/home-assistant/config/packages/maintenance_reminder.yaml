@@ -77,7 +77,7 @@ script:
       task_name:
         description: "Human-readable task name"
     sequence:
-      - action: !secret phone_notify_service
+      - action: script.notify_grimur
         data:
           title: "Maintenance Reminder"
           message: "Time to: {{ task_name }}"
@@ -154,7 +154,7 @@ script:
                     entity_id: "input_datetime.maintenance_{{ repeat.item.id }}_snooze_until"
                   data:
                     datetime: "{{ repeat.item.snooze_dt }}"
-                - action: !secret phone_notify_service
+                - action: script.notify_grimur
                   data:
                     message: clear_notification
                     data:
@@ -279,7 +279,7 @@ automation:
           entity_id: "input_datetime.maintenance_{{ task_id }}_last_done"
         data:
           datetime: "{{ now().strftime('%Y-%m-%d %H:%M:%S') }}"
-      - action: !secret phone_notify_service
+      - action: script.notify_grimur
         data:
           message: clear_notification
           data:
@@ -302,7 +302,7 @@ automation:
           entity_id: "input_datetime.maintenance_{{ task_id }}_snooze_until"
         data:
           datetime: "{{ (now() + timedelta(days=1)).strftime('%Y-%m-%d 00:00:00') }}"
-      - action: !secret phone_notify_service
+      - action: script.notify_grimur
         data:
           message: clear_notification
           data:
@@ -325,7 +325,7 @@ automation:
           entity_id: "input_datetime.maintenance_{{ task_id }}_snooze_until"
         data:
           datetime: "{{ (now() + timedelta(days=7)).strftime('%Y-%m-%d 00:00:00') }}"
-      - action: !secret phone_notify_service
+      - action: script.notify_grimur
         data:
           message: clear_notification
           data:
