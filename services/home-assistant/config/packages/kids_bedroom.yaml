@@ -137,7 +137,7 @@ automation:
   # 1. Morning Wake-Up Trigger: Weekdays at 07:00
   - id: kids_bedroom_morning_wakeup_auto
     alias: "Kids Bedroom: Morning Wake-Up Routine"
-    description: "Triggers the 15-minute fade-in light and music wake-up routine Monday to Friday at 07:00."
+    description: "Triggers the 15-minute fade-in light and music wake-up routine Monday to Friday at 07:00 unless the lights are already on."
     triggers:
       - trigger: time
         at: "07:00:00"
@@ -145,6 +145,9 @@ automation:
       - condition: state
         entity_id: input_boolean.kids_bedroom_automations
         state: "on"
+      - condition: state
+        entity_id: light.kids_bedroom_lights
+        state: "off"
       - condition: time
         weekday:
           - mon
