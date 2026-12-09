@@ -22,6 +22,7 @@ http:
       middlewares:
         - internal-only@file
         - authelia-auth@file
+        - force-https-proto@file
       service: t3
 
   services:

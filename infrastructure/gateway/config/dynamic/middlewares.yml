@@ -38,3 +38,10 @@ http:
           - crowdsec
           - my-rate-limit
 
+    # Force X-Forwarded-Proto: https on TLS WebSocket upgrades
+    # (Traefik sends "wss", which breaks T3 Code's strict DPoP htu check)
+    force-https-proto:
+      headers:
+        customRequestHeaders:
+          X-Forwarded-Proto: "https"
+
