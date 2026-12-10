@@ -1,0 +1,56 @@
+# Package: Christmas Lights
+# Automates all entities labeled `christmas_lights` (both light.* and switch.*).
+# Spec: services/home-assistant/specs/15-christmas-lights/plan.md
+
+automation:
+  - id: christmas_lights_schedule
+    alias: "Christmas Lights: Schedule"
+    description: >-
+      Turns Christmas lights on at 06:00 (if before sunrise) and 30 minutes
+      before sunset (if before 22:00); turns them off at sunrise, 09:00, and 22:00.
+    mode: single
+    triggers:
+      - trigger: time
+        at: "06:00:00"
+        id: morning_on
+      - trigger: sun
+        event: sunrise
+        id: turn_off
+      - trigger: time
+        at: "09:00:00"
+        id: turn_off
+      - trigger: sun
+        event: sunset
+        offset: "-00:30:00"
+        id: evening_on
+      - trigger: time
+        at: "22:00:00"
+        id: turn_off
+    conditions: []
+    actions:
+      - choose:
+          - conditions:
+              - condition: trigger
+                id: morning_on
+              - condition: sun
+                before: sunrise
+            sequence:
+              - action: homeassistant.turn_on
+                target:
+                  label_id: christmas_lights
+          - conditions:
+              - condition: trigger
+                id: evening_on
+              - condition: time
+                before: "22:00:00"
+            sequence:
+              - action: homeassistant.turn_on
+                target:
+                  label_id: christmas_lights
+          - conditions:
+              - condition: trigger
+                id: turn_off
+            sequence:
+              - action: homeassistant.turn_off
+                target:
+                  label_id: christmas_lights
